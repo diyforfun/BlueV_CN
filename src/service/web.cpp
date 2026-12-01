@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "web.hpp"
 
+#include <cerrno>
 #include <cctype>
 #include <chrono>
 #include <cstdint>
@@ -55,6 +56,27 @@ void sendAll(int fd, const char* data, std::size_t size)
         data += sent;
         size -= static_cast<std::size_t>(sent);
     }
+}
+
+// A client that hangs up must give an error, never SIGPIPE. MSG_NOSIGNAL
+// covers send() where there is one; on macOS the socket option is needed,
+// and it has to be set before the first reply (including the 503 below).
+void setNoSigPipe(int fd)
+{
+#ifdef SO_NOSIGPIPE
+    const int one = 1;
+
+    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+#else
+    (void)fd;
+#endif
+}
+
+// An accept() error that only means "try again", not "the listener is gone".
+bool retryableAcceptError(int error)
+{
+    return error == EINTR || error == ECONNABORTED || error == EAGAIN || error == EWOULDBLOCK ||
+           error == EMFILE || error == ENFILE || error == ENOBUFS || error == ENOMEM;
 }
 
 // The status text for the codes this server uses.
@@ -219,6 +241,7 @@ bool HttpServer::start()
     }
     m_listenFd = fd;
     m_port = m_wantedPort;
+    m_failed.store(false);
     m_stopping.store(false);
     m_acceptThread = std::thread([this] { acceptLoop(); });
     logLine("web: listening on port %d%s", m_port.load(), m_localOnly.load() ? " (this console only)" : "");
@@ -278,9 +301,34 @@ void HttpServer::acceptLoop()
         pollfd waiting{m_listenFd, POLLIN, 0};
 
         // wake up regularly to notice that we are stopping
-        if (poll(&waiting, 1, 200) <= 0)
+        const int ready = poll(&waiting, 1, 200);
+
+        if (ready < 0)
+        {
+            if (errno == EINTR)
+            {
+                continue;
+            }
+            if (!m_stopping.load())
+            {
+                m_failed.store(true);
+            }
+            return;
+        }
+        if (ready == 0)
         {
             continue;
+        }
+        // After the console's network goes down and up, poll can keep
+        // reporting an error on the old listener. Accepting forever would
+        // leave the page dead while the service still thinks it is up.
+        if (waiting.revents & (POLLERR | POLLHUP | POLLNVAL))
+        {
+            if (!m_stopping.load())
+            {
+                m_failed.store(true);
+            }
+            return;
         }
 
         sockaddr_in peer{};
@@ -289,8 +337,18 @@ void HttpServer::acceptLoop()
 
         if (fd < 0)
         {
-            continue;
+            if (m_stopping.load())
+            {
+                return;
+            }
+            if (retryableAcceptError(errno))
+            {
+                continue;
+            }
+            m_failed.store(true);
+            return;
         }
+        setNoSigPipe(fd);
         if (!reserveConnection())
         {
             reply(fd, 503, "application/json", message(false, "too many connections"));
@@ -310,11 +368,7 @@ void HttpServer::serve(int fd)
     char chunk[512];
 
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
-#ifdef SO_NOSIGPIPE
-    const int one = 1;
-
-    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
-#endif
+    setNoSigPipe(fd);
     while (request.size() < kMaxRequest && request.find("\r\n\r\n") == std::string::npos)
     {
         ssize_t got = recv(fd, chunk, sizeof chunk, 0);

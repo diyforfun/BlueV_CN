@@ -92,6 +92,13 @@ class Service final
     // The live numbers from the streaming loop (the radio's stream observer).
     void publishStream(int rate, int queueMs, int packetsPerSecond, long packets);
 
+    // Test hook: pretend the listening socket failed, to exercise the
+    // recovery path that a network down/up on the console needs.
+    void failServerForTest()
+    {
+        m_server.failForTest();
+    }
+
     // ---- radio thread only ------------------------------------------
     // Starts the web server and serves commands until "quit" is posted, then
     // stops the server and the radio. Returns true. `capturing`: the audio
@@ -158,6 +165,13 @@ class Service final
     void autostartRadio();
     // Starts the web server again when setNetwork() asked for another address.
     void applyNetwork();
+    // Restarts the HTTP server when its listening socket failed after the
+    // console's network went down and up.
+    void restartServerIfFailed();
+    // Remembers/forgets the device to page again when the radio opens.
+    void rememberLastPeer(const BdAddr& peer);
+    void forgetLastPeer(const BdAddr& peer);
+    void reconnectLastPeer();
     // One connection from start to end; `address` null = a device dialled in.
     void runSession(bool capturing, const BdAddr* address);
     // Opens the controller (empty node = the console's chip); false, with the
@@ -174,6 +188,8 @@ class Service final
 
     // true when a newer copy asked us to quit (and now "quit" is posted)
     bool checkQuitSignal();
+    // true once, after the console woke from rest mode
+    bool checkResumeSignal();
 
     static const char* stateName(State state);
 

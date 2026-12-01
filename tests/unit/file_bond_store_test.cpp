@@ -57,6 +57,18 @@ TEST(FileBondStore, SavesAndLoadsAKeyInTheOldFileFormat)
     EXPECT_EQ(5, loaded.type);
 }
 
+TEST(FileBondStore, SavingIsAtomic)
+{
+    TempDir dir;
+    FileBondStore store(dir.path());
+
+    ASSERT_TRUE(store.saveKey(kLocal, keyFor(kSpeaker, 0x42)));
+    EXPECT_FALSE(dir.exists("bond-665544332211-001122AABBCC.key.tmp"));
+    BondKey loaded;
+    ASSERT_TRUE(store.loadKey(kLocal, kSpeaker, loaded));
+    EXPECT_EQ(0x42, loaded.key[0]);
+}
+
 TEST(FileBondStore, ALoadOfNothingOrOfAShortFileFails)
 {
     TempDir dir;
@@ -68,6 +80,8 @@ TEST(FileBondStore, ALoadOfNothingOrOfAShortFileFails)
     std::ofstream(dir.file("bond-665544332211-001122AABBCC.key")) << "short";
     EXPECT_FALSE(store.loadKey(kLocal, kSpeaker, k));
     EXPECT_FALSE(k.have);
+    // a truncated key is not a pairing: it would break automatic reconnect
+    EXPECT_FALSE(store.hasKey(kLocal, kSpeaker));
 }
 
 TEST(FileBondStore, RemoveDeletesOnlyThatPair)

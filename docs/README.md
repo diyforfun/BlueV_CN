@@ -1,60 +1,43 @@
-# BlueV architecture
+# BlueV 架构
 
-Developer documentation: how the program is built and what was learned about the
-console. To install and use BlueV, see the [README](../README.md).
+开发者文档：程序的构建方式以及关于主机的调研成果。安装和使用 BlueV 请参见 [README](../README.md)。
 
-A PS5 payload that captures the console's audio mix (the mix Remote Play
-uses), encodes it with SBC and streams it over A2DP to a Bluetooth headset or
-speaker through the console's USB Bluetooth controller. It does not touch the
-system's own Bluetooth stack (DualSense etc.); it shares the controller with it
-and talks raw HCI.
+这是一个 PS5 payload：捕获主机的音频混音（Remote Play 使用的那一路），用 SBC 编码，再通过主机的 USB 蓝牙控制器以 A2DP 串流到蓝牙耳机或音响。它不触碰系统自身的蓝牙协议栈（DualSense 等），而是与其共用控制器，直接收发原始 HCI。
 
-It runs on the PS5 Slim and the PS5 Pro as a web-driven service: a long-running
-process that the user controls from a web page (sections
-[1](program.md#1-top-level-appmaincpp-serviceservicecpp) and
-[2](program.md#2-web-interface-servicewebcpp-webindexhtml)).
+它在 PS5 Slim 和 PS5 Pro 上以 Web 驱动的服务形式运行：一个长时间运行的进程，用户通过网页控制它（见 [1](program.md#1-top-level-appmaincpp-serviceservicecpp) 和 [2](program.md#2-web-interface-servicewebcpp-webindexhtml) 节）。
 
-The whole program is C++20 (no exceptions, no RTTI), organised as ports and
-adapters so that every layer runs on a PC under gtest/gmock. Naming: classes
-`PascalCase`, methods `camelCase`, members `m_snake_case`, namespace `bluev`.
-Dependency rule: `app -> service -> core`; `platform -> core/ports`; `core`
-never includes `platform` or `service`. Why it is built this way, and what was
-tried and dropped, is in sections [16](design.md#16-design-decisions) and [17](todo.md#17-todo).
+整个程序使用 C++20（不使用异常，不使用 RTTI），按端口与适配器（ports and adapters）组织，使每一层都能在 PC 上的 gtest/gmock 下运行。命名规范：类 `PascalCase`，方法 `camelCase`，成员 `m_snake_case`，命名空间 `bluev`。依赖规则：`app -> service -> core`；`platform -> core/ports`；`core` 绝不包含 `platform` 或 `service`。为何这样构建，以及尝试过又放弃的方案，见 [16](design.md#16-design-decisions) 和 [17](todo.md#17-todo) 节。
 
-| Path | Role |
+| 路径 | 作用 |
 |---|---|
-| `src/app/main.cpp` | composition root: lock file, builds the real objects, runs the service |
-| `src/core/ports/` | interfaces: `IClock`, `ILogSink`, `IHciTransport`, `IUsbDevice`, `IBondStore`, `IFirmwareStore`, `IAudioSource`, `IAvcap2`, `IUsbDirectory`, `IAppInstaller`. An interface exists only where a test needs a fake of something it cannot run (the controller, the console, time, files); the rest are plain classes or `std::function` |
-| `src/core/bluetooth/bt_stack*.cpp` | `BtStack`: controller start/stop, inquiry, paging/pairing/encryption, event and ACL loop, L2CAP, credit flow control, bonds |
-| `src/core/bluetooth/` (rest) | `UsbHciTransport` (HCI over USB: the reads, commands and queues, on top of `IUsbDevice`), `HciPacketQueue`, `handleSdpRequest` (SDP), addresses, names, `device_filter` (TV classification, EIR names), `L2capReassembler`, HCI opcodes |
-| `src/core/audio/` | `A2dpSession` (AVDTP), `A2dpStreamer` (capture, resample, SBC, RTP), `Avrcp` (the headset's volume, [section 9a](audio.md#9a-the-headsets-volume-avrcp-coreaudioavrcp)), `avdtp`, `a2dp_params`, `PcmFifo`, `LinearResampler`, `rtp.hpp` |
-| `src/core/radio.*` | `IRadio` (what the service needs) and `Radio` (wires `BtStack` + `A2dpSession` + `Avrcp` + `A2dpStreamer`) |
-| `src/service/service.*` | `Service`: state machine driven by the web interface; depends on `IRadio`, `IUsbDirectory` and the concrete `HomeScreenShortcut` / `LogBuffer` |
-| `src/service/web.*` | `HttpServer`: control page and JSON API |
-| `src/service/log_buffer.*`, `app_log.*` | log ring + file buffer, the program's `ILogSink` (also sends the on-screen notifications) |
-| `src/service/home_screen_shortcut.*` | the home screen entry (files + `IAppInstaller`) |
-| `src/service/json.hpp` | JSON writer |
-| `src/platform/ps5/` | the only code that knows the console: `UgenDevice` (the ugen USB_FS ioctls), `Ps5UsbDirectory` (the USB device list + libSceUsbd descriptors), `AvcapLibrary` (libSceAvcap2), `Ps5AppInstaller`, `askOtherInstanceToQuit` (process list lookup), `consoleModelName()`, `sendNotification()` |
-| `src/platform/posix/` | `FileBondStore`, `LogFile` (plain files; also used by the tests) |
-| `web/index.html` | the control page, embedded at build time (`tools/embed.py`) |
-| `third_party/sbc/` | BlueZ libsbc 2.2, git submodule, built unmodified (not tested) |
-| `src/compat/config.h` | build settings for libsbc (force-included) |
-| `tests/` | gtest/gmock: `unit/`, `protocol/` (fake controller + fake speaker + fake audio), `service/` (mock radio, real HTTP); `tests/run.sh [plain|thread|address] [filter]` |
+| `src/app/main.cpp` | 组装入口：加锁文件、构造真实对象、运行服务 |
+| `src/core/ports/` | 接口：`IClock`、`ILogSink`、`IHciTransport`、`IUsbDevice`、`IBondStore`、`IFirmwareStore`、`IAudioSource`、`IAvcap2`、`IUsbDirectory`、`IAppInstaller`。只有在测试需要模拟无法运行的对象（控制器、主机、时间、文件）时才定义接口；其余都是普通类或 `std::function` |
+| `src/core/bluetooth/bt_stack*.cpp` | `BtStack`：控制器启动/停止、查询、寻呼/配对/加密、事件与 ACL 循环、L2CAP、信用流控、配对信息 |
+| `src/core/bluetooth/`（其余） | `UsbHciTransport`（USB 上的 HCI：基于 `IUsbDevice` 的读取、命令和队列）、`HciPacketQueue`、`handleSdpRequest`（SDP）、地址、名称、`device_filter`（电视分类、EIR 名称）、`L2capReassembler`、HCI 操作码 |
+| `src/core/audio/` | `A2dpSession`（AVDTP）、`A2dpStreamer`（采集、重采样、SBC、RTP）、`Avrcp`（耳机音量，[9a 节](audio.md#9a-the-headsets-volume-avrcp-coreaudioavrcp)）、`avdtp`、`a2dp_params`、`PcmFifo`、`LinearResampler`、`rtp.hpp` |
+| `src/core/radio.*` | `IRadio`（服务所需的接口）和 `Radio`（把 `BtStack` + `A2dpSession` + `Avrcp` + `A2dpStreamer` 连接起来） |
+| `src/service/service.*` | `Service`：由 Web 界面驱动的状态机；依赖 `IRadio`、`IUsbDirectory` 以及具体的 `HomeScreenShortcut` / `LogBuffer` |
+| `src/service/web.*` | `HttpServer`：控制页面和 JSON API |
+| `src/service/log_buffer.*`、`app_log.*` | 日志环形缓冲区 + 文件缓冲区，程序的 `ILogSink`（也负责发送屏幕通知） |
+| `src/service/home_screen_shortcut.*` | 主屏幕条目（文件 + `IAppInstaller`） |
+| `src/service/json.hpp` | JSON 写入器 |
+| `src/platform/ps5/` | 唯一了解主机的代码：`UgenDevice`（ugen USB_FS ioctl）、`Ps5UsbDirectory`（USB 设备列表 + libSceUsbd 描述符）、`AvcapLibrary`（libSceAvcap2）、`Ps5AppInstaller`、`askOtherInstanceToQuit`（进程列表查找）、`consoleModelName()`、`sendNotification()` |
+| `src/platform/posix/` | `FileBondStore`、`LogFile`（普通文件，测试也会用到） |
+| `web/index.html` | 控制页面，构建时嵌入 ELF（`tools/embed.py`） |
+| `third_party/sbc/` | BlueZ libsbc 2.2，git 子模块，未经修改地构建（未测试） |
+| `src/compat/config.h` | libsbc 的构建设置（强制包含） |
+| `tests/` | gtest/gmock：`unit/`、`protocol/`（假控制器 + 假音响 + 假音频）、`service/`（mock radio、真实 HTTP）；`tests/run.sh [plain|thread|address] [filter]` |
 
-Build for the console: `git submodule update --init` (libsbc), then `make`. Host tests: `tests/run.sh`. libsbc is the
-upstream release 2.2 without changes; `src/compat/config.h` only supplies the
-build settings. The console build uses libsbc's MMX and SSE paths; the host tests
-use its plain C path on every CPU (x86-64 and arm64), which gives the same frames
-byte for byte.
+主机构建：先执行 `git submodule update --init`（libsbc），然后 `make`。PC 端测试：`tests/run.sh`。libsbc 是未经改动的上游 2.2 版本；`src/compat/config.h` 仅提供构建设置。主机构建使用 libsbc 的 MMX 和 SSE 路径；PC 端测试在所有 CPU（x86-64 和 arm64）上都使用其纯 C 路径，生成的帧逐字节相同。
 
-## Where to read
+## 阅读指引
 
-| File | What is in it |
+| 文件 | 内容 |
 |---|---|
-| [The program](program.md) | How the program starts, its web interface, logging, threads and the home screen entry. |
-| [Bluetooth stack](bluetooth.md) | The USB transport, controller setup, connections, L2CAP and SDP. |
-| [Adapter firmware](adapter-firmware.md) | Uploading the firmware some USB adapters need. |
-| [Audio](audio.md) | Capture, A2DP setup, the headset volume and the streaming loop. |
-| [The console's chip](shared-chip.md) | What sharing the chip with the console means, and what was tried and measured. |
-| [Design decisions](design.md) | Choices made, and what was tried and not chosen. |
-| [TODO](todo.md) | Open work. |
+| [程序](program.md) | 程序如何启动、Web 界面、日志、线程和主屏幕条目。 |
+| [蓝牙协议栈](bluetooth.md) | USB 传输、控制器初始化、连接、L2CAP 和 SDP。 |
+| [适配器固件](adapter-firmware.md) | 上传某些 USB 适配器所需的固件。 |
+| [音频](audio.md) | 采集、A2DP 设置、耳机音量和串流循环。 |
+| [主机芯片](shared-chip.md) | 与主机共用芯片意味着什么，以及尝试过和测量过的内容。 |
+| [设计决策](design.md) | 做出的选择，以及尝试过但未采用的方案。 |
+| [TODO](todo.md) | 待办工作。 |

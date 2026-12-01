@@ -76,7 +76,11 @@ std::string FileBondStore::namePath(const BdAddr& peer) const
 
 bool FileBondStore::hasKey(const BdAddr& local, const BdAddr& peer)
 {
-    return access(keyPath(local, peer).c_str(), F_OK) == 0;
+    // A key file cut short by a killed payload must not count as a pairing:
+    // the link key would be missing and the device could never reconnect.
+    BondKey key;
+
+    return loadKey(local, peer, key) && key.peer == peer;
 }
 
 bool FileBondStore::loadKey(const BdAddr& local, const BdAddr& peer, BondKey& out)
@@ -97,7 +101,12 @@ bool FileBondStore::loadKey(const BdAddr& local, const BdAddr& peer, BondKey& ou
 
 bool FileBondStore::saveKey(const BdAddr& local, const BondKey& key)
 {
-    std::FILE* f = std::fopen(keyPath(local, key.peer).c_str(), "wb");
+    // Written beside the file and renamed over it, like the settings file:
+    // a new copy replacing this one while a key is being saved must not
+    // leave a truncated pairing behind.
+    const std::string path = keyPath(local, key.peer);
+    const std::string temporary = path + ".tmp";
+    std::FILE* f = std::fopen(temporary.c_str(), "wb");
     std::uint8_t blob[23];
 
     if (f == nullptr)
@@ -107,8 +116,14 @@ bool FileBondStore::saveKey(const BdAddr& local, const BondKey& key)
     std::memcpy(blob, key.peer.data(), 6);
     std::memcpy(blob + 6, key.key.data(), 16);
     blob[22] = key.type;
-    const bool ok = std::fwrite(blob, 1, 23, f) == 23;
-    return std::fclose(f) == 0 && ok;
+    const bool written = std::fwrite(blob, 1, 23, f) == 23;
+    const bool closed = std::fclose(f) == 0;
+    if (!written || !closed || std::rename(temporary.c_str(), path.c_str()) != 0)
+    {
+        std::remove(temporary.c_str());
+        return false;
+    }
+    return true;
 }
 
 void FileBondStore::removeKey(const BdAddr& local, const BdAddr& peer)

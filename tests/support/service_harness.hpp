@@ -57,6 +57,13 @@ class ServiceHarness : public ::testing::Test
     {
         m_incoming.store(true);
     }
+    void failServerForTest()
+    {
+        if (m_service)
+        {
+            m_service->failServerForTest();
+        }
+    }
 
     CaptureSink sink;
     std::string address; // what the service shows as its network address; set before startService()

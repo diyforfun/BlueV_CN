@@ -1,31 +1,31 @@
 # TODO
 
-Open work.
+待办工作。
 
 ## 17. TODO
 
-Product
+产品
 
-- Remember settings: the USB adapter, starting the radio at launch and the sound quality are done ([section 12b](shared-chip.md#12b-starting-the-radio)); reconnecting the last device by paging it is not, and no headset tried has needed it.
-- Headset volume ([section 9a](audio.md#9a-the-headsets-volume-avrcp-coreaudioavrcp)): the WH-1000XM5 works now (the slider was present on every stream of the 2026-11-02 PS5 Pro run); a headset with no volume control is not tried. Media keys (play/pause) are not wanted.
-- The sample rate is not a choice; a better resampler than the linear one.
-- A faster Connect. Measured with a USB adapter and a known device (2026-10-30): 5-8 s when BlueV connects, 2-3 s when the headset connects itself; the rest is the waits in the AVDTP setup ([section 9](audio.md#9-a2dp-setup-a2dpsessionstart-a2dpsessiononsignal)), which the WH-CH720N's 8 s timeout keeps from being cut. With a fresh pairing it took 1 min 45 s (2026-10-21). On the internal chip it took about 105 s; after the changes of sections [6](bluetooth.md#6-connections-and-pairing-corebluetoothbt_stack_linkcpp-bt_stack_inquirycpp), [7](bluetooth.md#7-eventacl-loop-and-l2cap-btstackpoll) and 9, 0.3-0.7 s of paging and 14-30 s to the stream (2026-10-31, WH-CH720N and Creative, a few connections). Since 2026-11-02 the page keeps the console's scan off for its whole length and no longer waits 20 s between rounds; the 2026-11-02 logs (PS5 Pro, WH-1000XM5) show 0.2-1.4 s of paging, with the stream 13.0-16.5 s after Connect, still mostly the AVDTP setup.
+- 记住设置：USB 适配器、启动时开启射频和音质已完成（[12b 节](shared-chip.md#12b-starting-the-radio)）；通过寻呼重连上次使用的设备尚未实现，且实测耳机都没有这个需求。
+- 耳机音量（[9a 节](audio.md#9a-the-headsets-volume-avrcp-coreaudioavrcp)）：WH-1000XM5 现在可用（2026-11-02 的 PS5 Pro 运行中每次串流都出现滑块）；尚未在不带音量控制的耳机上测试。不需要媒体按键（播放/暂停）。
+- 采样率尚不可选；需要比线性重采样更好的重采样器。
+- 更快的 Connect。使用 USB 适配器和已知设备测得（2026-10-30）：BlueV 主动连接需 5-8 秒，耳机自行连接需 2-3 秒；其余时间是 AVDTP 设置中的等待（[第 9 节](audio.md#9-a2dp-setup-a2dpsessionstart-a2dpsessiononsignal)），而 WH-CH720N 的 8 秒超时使得这些等待无法缩短。新配对时耗时 1 分 45 秒（2026-10-21）。在内置芯片上约需 105 秒；经过 [6](bluetooth.md#6-connections-and-pairing-corebluetoothbt_stack_linkcpp-bt_stack_inquirycpp)、[7](bluetooth.md#7-eventacl-loop-and-l2cap-btstackpoll) 和第 9 节的改动后，寻呼只需 0.3-0.7 秒，到出声需 14-30 秒（2026-10-31，WH-CH720N 和 Creative，几次连接）。自 2026-11-02 起，寻呼全程保持主机的扫描关闭，且轮次之间不再等待 20 秒；2026-11-02 的日志（PS5 Pro，WH-1000XM5）显示寻呼 0.2-1.4 秒，按 Connect 后 13.0-16.5 秒出声，其中大部分仍是 AVDTP 设置。
 
-Security
+安全性
 
-- The API has no authentication. Done: a switch on the page limits it to this console ([section 2](program.md#2-web-interface-servicewebcpp-webindexhtml)). Not done: a token for the case where the network is open; no one has needed it.
+- API 没有身份验证。已完成：页面上的开关可将其限制为仅本机访问（[第 2 节](program.md#2-web-interface-servicewebcpp-webindexhtml)）。未完成：网络开放情况下的令牌机制；目前没有人需要它。
 
-Console and hardware
+主机与硬件
 
-- Run the new transport (`UsbHciTransport` on `UgenDevice`) and the USB directory on the console with the internal chip; the external adapter has run them. The transport's decisions are tested on the PC, `Ps5UsbDirectory` is not.
-- Other adapters: only the Realtek USB family has a firmware uploader (`core/bluetooth/firmware.*`). Broadcom `.hcd` (`0xfc4c`/`0xfc4e`), Intel `.sfi`/`.ddc` and MediaTek would each need their own loader. Broadcom-family sticks with the vendor-specific class (`ff/01/01`) are untested; the descriptor lookup only accepts `e0/01/01`.
-- Longer runs than 21 minutes, other speakers, and the capture running together with Remote Play.
-- The internal chip (2026-11-01/02; PS5 Slim and PS5 Pro CFI-7119, MediaTek `0e8d:3605`): on the Slim the Creative connected 2 of 2 times and the WH-CH720N 2 of 7, after 4 of 4 in an earlier run; in the same hour a USB adapter connected 9 of 9, so the headset is not the cause. On the Pro (2026-11-02, WH-1000XM5): a fresh pairing ended in one failed A2DP setup and the next Connect streamed; two power-cycle reconnects after that worked first try, with the headset opening the AVDTP signaling channel itself, and the volume slider was present on every stream. Left open on this chip: after a disconnect the old link stays until the controller's supervision timeout (`0x08`), so a Connect meanwhile fails with `0x0c`, and the old handle's ACL still arrives as `ACL from handle ... before a link of ours`; 2-8% of ACL packets still go missing (`reports missing`); a second device dialing in while the first link closes.
-- The internal chip has been tested on a PS5 Slim and on a PS5 Pro (CFI-7119, MediaTek `0e8d:3605`); the fat PS5 is still wanted (README, Contributing). Other models lay the chip out differently (the `0x82/0x01` layout in the code comments) and the home screen entry's `AppInstallTitleDir` is missing on firmware 12.40.
-- On-screen notifications start with "Debug:". Different request fields, types and devices did not remove it (2026-10-30); the toast is drawn by the shell's JavaScript, so it is left as it is (cosmetic).
-- The shared chip: reacting to `/dev/bt` does not work, because the console only reports events it saw itself ([section 12e](shared-chip.md#12e-listening-to-devbt-2026-10-30)). Fewer armed reads while streaming was not tried. What interface 3 carries is unknown.
+- 在主机上用内置芯片运行新的传输层（`UsbHciTransport` 基于 `UgenDevice`）和 USB 目录；外部适配器已经运行过它们。传输层的决策已在 PC 上测试，`Ps5UsbDirectory` 没有。
+- 其他适配器：只有 Realtek USB 系列有固件上传器（`core/bluetooth/firmware.*`）。Broadcom `.hcd`（`0xfc4c`/`0xfc4e`）、Intel `.sfi`/`.ddc` 和 MediaTek 各需自己的加载器。采用厂商自定义 class（`ff/01/01`）的 Broadcom 系列适配器尚未测试；描述符查找只接受 `e0/01/01`。
+- 超过 21 分钟的长时间运行、其他音响，以及采集与 Remote Play 同时运行。
+- 内置芯片（2026-11-01/02；PS5 Slim 和 PS5 Pro CFI-7119，MediaTek `0e8d:3605`）：在 Slim 上 Creative 连接 2 次成功 2 次，WH-CH720N 连接 7 次成功 2 次，而更早一次运行是 4 次全中；同一小时内 USB 适配器连接 9 次全部成功，因此问题不在耳机。在 Pro 上（2026-11-02，WH-1000XM5）：新配对以一次 A2DP 设置失败告终，下一次 Connect 即成功串流；之后两次断电重启后的重连都一次成功，耳机自行打开了 AVDTP 信令通道，且每次串流都出现音量滑块。此芯片上仍待解决的问题：断开后旧链路会一直保留到控制器监控超时（`0x08`），因此期间的 Connect 会以 `0x0c` 失败，旧句柄的 ACL 仍以 `ACL from handle ... before a link of ours` 到来；仍有 2-8% 的 ACL 数据包丢失（`reports missing`）；第一条链路关闭时第二台设备拨入的情况。
+- 内置芯片已在 PS5 Slim 和 PS5 Pro（CFI-7119，MediaTek `0e8d:3605`）上测试；仍需要初代厚机 PS5（README 的 Contributing 部分）。其他机型的芯片布局不同（代码注释中的 `0x82/0x01` 布局），且固件 12.40 上主屏幕条目所需的 `AppInstallTitleDir` 缺失。
+- 屏幕通知以「Debug:」开头。修改请求字段、类型和设备都未能去掉它（2026-10-30）；该提示由系统 shell 的 JavaScript 绘制，因此保持原样（仅影响外观）。
+- 共用芯片：对 `/dev/bt` 做出响应不可行，因为主机只上报它自己看到的事件（[12e 节](shared-chip.md#12e-listening-to-devbt-2026-10-30)）。串流时减少挂载的读取次数尚未尝试。接口 3 承载什么尚不清楚。
 
-Code and tests
+代码与测试
 
-- The console adapters that remain (`UgenDevice`, `AvcapLibrary`, `Ps5UsbDirectory`, `Ps5AppInstaller`, the notification and process lookups) only pass calls on and have no host tests; what they do is checked on the console. The decisions of the capture and of the HCI transport are in `core` and are tested.
-- Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed on `main` (it runs `make release` with the pinned SDK); `make clean release` does the same by hand (see the README). The source is GPL-3.0-or-later (`LICENSE`), so a release has to offer the source with it: the tag in this repository does, cloned with `--recurse-submodules` (GitHub's source archive of a tag leaves the submodules out, so the README points to the clone). The SDK's own `LICENSE` was checked (October 2026): plain GPL-3.0, no linking exception, so the GPL is required, not optional.
+- 剩余的主机适配器（`UgenDevice`、`AvcapLibrary`、`Ps5UsbDirectory`、`Ps5AppInstaller`、通知和进程查找）只负责转发调用，没有 PC 端测试；其行为在主机上验证。采集和 HCI 传输的决策逻辑位于 `core`，并有测试覆盖。
+- 发布版本由 `.github/workflows/release.yml` 在 `main` 上推送 `v*` 标签时构建（它使用固定版本的 SDK 运行 `make release`）；`make clean release` 可手动完成同样的工作（见 README）。源代码采用 GPL-3.0-or-later（`LICENSE`），因此发布时必须同时提供源代码：本仓库中的标签即包含源代码，需用 `--recurse-submodules` 克隆（GitHub 为标签提供的源码归档不含子模块，因此 README 指向克隆方式）。SDK 自身的 `LICENSE` 已核实（2026 年 10 月）：纯 GPL-3.0，无链接例外，因此 GPL 是必需而非可选项。

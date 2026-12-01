@@ -138,6 +138,10 @@ int main()
     // us could send SIGTERM before we are ready to treat it as "quit
     // peacefully" rather than its default disposition (terminate at once).
     bluev::installQuitSignalHandling();
+    // Entering and leaving PS5 rest mode stops and continues the payload.
+    // Without this handler the wake-up is invisible and a SIGTERM that
+    // arrived during the suspension can end BlueV right after the wake.
+    bluev::installLifecycleSignalHandling();
 
     bluev::LogBuffer buffer;
     bluev::LogFile file;

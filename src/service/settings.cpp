@@ -22,6 +22,7 @@ Settings SettingsFile::load() const
     {
         unsigned flag = 0, vid = 0, pid = 0, quality = 0;
         char network[8] = {};
+        char peer[18] = {};
 
         if (std::sscanf(line, "autostart=%u", &flag) == 1)
         {
@@ -40,6 +41,10 @@ Settings SettingsFile::load() const
             settings.vid = static_cast<std::uint16_t>(vid);
             settings.pid = static_cast<std::uint16_t>(pid);
         }
+        else if (std::sscanf(line, "lastpeer=%17s", peer) == 1)
+        {
+            settings.lastPeer = peer;
+        }
     }
     std::fclose(file);
     return settings;
@@ -55,8 +60,9 @@ bool SettingsFile::save(const Settings& settings) const
     {
         return false;
     }
-    std::fprintf(file, "autostart=%d\nadapter=%04x:%04x\nquality=%d\nnetwork=%s\n", settings.autostart ? 1 : 0,
-                 settings.vid, settings.pid, settings.quality, settings.localOnly ? "local" : "lan");
+    std::fprintf(file, "autostart=%d\nadapter=%04x:%04x\nquality=%d\nnetwork=%s\nlastpeer=%s\n",
+                 settings.autostart ? 1 : 0, settings.vid, settings.pid, settings.quality,
+                 settings.localOnly ? "local" : "lan", settings.lastPeer.c_str());
     const bool written = std::fclose(file) == 0;
 
     return written && std::rename(temporary.c_str(), m_path.c_str()) == 0;

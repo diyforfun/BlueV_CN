@@ -19,6 +19,7 @@ TEST(SettingsFile, ASavedFileComesBack)
     saved.vid = 0x0a12;
     saved.pid = 0x0001;
     saved.quality = 1;
+    saved.lastPeer = "00:11:22:AA:BB:CC";
     ASSERT_TRUE(file.save(saved));
 
     const Settings loaded = file.load();
@@ -26,6 +27,7 @@ TEST(SettingsFile, ASavedFileComesBack)
     EXPECT_EQ(0x0a12, loaded.vid);
     EXPECT_EQ(0x0001, loaded.pid);
     EXPECT_EQ(1, loaded.quality);
+    EXPECT_EQ("00:11:22:AA:BB:CC", loaded.lastPeer);
     EXPECT_FALSE(dir.exists("settings.tmp")); // renamed over the file
 }
 

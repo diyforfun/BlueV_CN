@@ -55,6 +55,20 @@ class HttpServer
         return m_port.load();
     }
 
+    // True when the listening socket died after a network down/up. The
+    // service restarts the server when it sees this.
+    bool failed() const
+    {
+        return m_failed.load();
+    }
+
+    // Test hook: pretend the listening socket failed, so the service's
+    // recovery path can be exercised on a PC.
+    void failForTest()
+    {
+        m_failed.store(true);
+    }
+
   private:
     void acceptLoop();
     // Serves one connection on its own thread and closes it.
@@ -79,6 +93,7 @@ class HttpServer
     int m_listenFd = -1;
     std::atomic<int> m_port{0};
     std::atomic<bool> m_localOnly{false};
+    std::atomic<bool> m_failed{false};
     std::thread m_acceptThread;
     std::atomic<bool> m_stopping{false};
 

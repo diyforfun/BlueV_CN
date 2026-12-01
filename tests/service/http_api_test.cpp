@@ -289,6 +289,37 @@ TEST_F(HttpApi, TurningAutostartOffIsRemembered)
     EXPECT_NE(std::string::npos, status().find("\"autostart\":false"));
 }
 
+TEST_F(HttpApi, TheLastPairedDeviceIsPagedAgainWhenTheRadioOpens)
+{
+    Settings saved;
+    saved.lastPeer = kSpeakerAddress;
+    ASSERT_TRUE(settings.save(saved));
+    ON_CALL(radio, hasBond(_)).WillByDefault(Return(true));
+    EXPECT_CALL(radio, connectTo(_)).WillOnce(Return(true));
+    ASSERT_TRUE(startService());
+    std::string body;
+
+    EXPECT_EQ(200, request("POST", "/api/radio/on?adapter=internal", body));
+    EXPECT_TRUE(waitFor([&] { return sink.has("radio: paging the last connected device " + std::string(kSpeakerAddress)); },
+                        2000));
+    EXPECT_TRUE(waitFor([&] { return stateName() == "streaming"; }, 2000));
+    // a successful stream is remembered for the next run
+    stopService();
+    port = 0;
+    EXPECT_NE("", SettingsFile(settingsRoot.file("settings")).load().lastPeer);
+}
+
+TEST_F(HttpApi, ThePageComesBackAfterTheListeningSocketFails)
+{
+    ASSERT_TRUE(startService());
+    failServerForTest();
+    std::string body;
+
+    ASSERT_TRUE(waitFor([&] { return sink.has("web: the listening socket failed, starting the HTTP server again"); },
+                        3000));
+    EXPECT_EQ(200, request("GET", "/api/status", body));
+}
+
 TEST_F(HttpApi, TheConsolesOwnChipIsNeverStartedAutomatically)
 {
     ASSERT_TRUE(startService());

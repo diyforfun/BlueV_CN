@@ -488,9 +488,27 @@ bool Service::checkQuitSignal()
     return true;
 }
 
+// The console stops payloads with SIGSTOP/SIGCONT when entering and leaving
+// rest mode. A SIGTERM delivered during that stop is not a request to end
+// this run: drop it once we see the wake-up, then watch for a fresh one.
+// A real "new copy" SIGTERM sent after the wake still quits normally.
+bool Service::checkResumeSignal()
+{
+    if (!takeResumeRequestedFlag())
+    {
+        return false;
+    }
+    flushLog();
+    logLine("service: resumed after rest mode");
+    discardQuitRequestedFlag();
+    restartServerIfFailed();
+    return true;
+}
+
 // called by the radio's poll about once a second
 void Service::tick()
 {
+    checkResumeSignal();
     checkQuitSignal();
     flushLog();
     {
@@ -591,6 +609,21 @@ void Service::runSession(bool capturing, const BdAddr* address)
     }
     if (failure == nullptr)
     {
+        // Keep the device we just reached for the next run: a speaker that
+        // is already on should be paged as soon as the radio opens again.
+        if (address != nullptr)
+        {
+            rememberLastPeer(*address);
+        }
+        else
+        {
+            BdAddr dialledIn{};
+
+            if (parseAddress(m_radio.peerAddress(), dialledIn))
+            {
+                rememberLastPeer(dialledIn);
+            }
+        }
         logLine("connect: link %.1f s, audio %.1f s, until the stream %.1f s", linkSeconds,
                 secondsSince(begun) - linkSeconds, secondsSince(begun));
         tick();
@@ -668,6 +701,7 @@ bool Service::openRadio(const std::string& node)
         m_adapterPid = known && !node.empty() ? usb.pid : 0;
     }
     setState(State::Idle, "ready");
+    reconnectLastPeer();
     return true;
 }
 
@@ -713,6 +747,75 @@ void Service::applyNetwork()
     if (!m_serverUp)
     {
         logLine("web: could not start the HTTP server again, will keep trying");
+    }
+}
+
+void Service::restartServerIfFailed()
+{
+    if (!m_serverUp || !m_server.failed())
+    {
+        return;
+    }
+    logLine("web: the listening socket failed, starting the HTTP server again");
+    m_server.stop();
+    m_serverUp = m_server.start();
+    if (!m_serverUp)
+    {
+        logLine("web: the HTTP server is still not listening");
+    }
+}
+
+void Service::rememberLastPeer(const BdAddr& peer)
+{
+    const std::string text = addressString(peer);
+    std::lock_guard<std::mutex> lock(m_mutex);
+
+    if (m_saved.lastPeer == text)
+    {
+        return;
+    }
+    m_saved.lastPeer = text;
+    if (!m_settings.save(m_saved))
+    {
+        logLine("settings: could not save the last connected device");
+    }
+}
+
+void Service::forgetLastPeer(const BdAddr& peer)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+
+    if (m_saved.lastPeer != addressString(peer))
+    {
+        return;
+    }
+    m_saved.lastPeer.clear();
+    if (!m_settings.save(m_saved))
+    {
+        logLine("settings: could not save the settings file");
+    }
+}
+
+// A paired speaker that is already switched on is expected to be playing
+// again when BlueV starts. The stack waits for the device to dial in, which
+// does not always happen; page the last device ourselves as well.
+void Service::reconnectLastPeer()
+{
+    std::string last;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        last = m_saved.lastPeer;
+    }
+    BdAddr peer{};
+
+    if (last.empty() || !parseAddress(last, peer) || !m_radio.hasBond(peer))
+    {
+        return;
+    }
+    logLine("radio: paging the last connected device %s", last.c_str());
+    if (post("connect", last) != PostResult::Ok)
+    {
+        logLine("radio: could not start the automatic reconnect");
     }
 }
 
@@ -766,12 +869,20 @@ bool Service::run(bool capturing)
 
     while (!m_quit.load())
     {
+        checkResumeSignal();
         if (checkQuitSignal())
         {
             continue;
         }
         applyNetwork();
+        const bool serverFailed = m_serverUp && m_server.failed();
+
+        restartServerIfFailed();
         // started at boot, the network may not be up yet
+        if (serverFailed)
+        {
+            lastServerTry = std::chrono::steady_clock::now();
+        }
         if (!m_serverUp && std::chrono::steady_clock::now() - lastServerTry > std::chrono::seconds(2))
         {
             lastServerTry = std::chrono::steady_clock::now();
@@ -800,6 +911,7 @@ bool Service::run(bool capturing)
             break;
         case Command::Forget:
             m_radio.forget(pending.address);
+            forgetLastPeer(pending.address);
             publishDevices();
             break;
         case Command::None:

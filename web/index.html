@@ -1,10 +1,10 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BlueV</title>
+<title>BlueV 蓝牙音频控制台</title>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1c2024;--mut:#6b7480;--line:#e3e6ea;--acc:#2563eb;--ok:#15803d;--bad:#b91c1c}
 @media (prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1d2026;--fg:#e8eaed;--mut:#9aa3ad;--line:#2c313a;--acc:#6ea0ff;--ok:#4ade80;--bad:#f87171}}
@@ -38,60 +38,60 @@ pre{margin:0;max-height:300px;overflow:auto;font:12px/1.5 ui-monospace,monospace
 </head>
 <body>
 <main>
-<h1>BlueV <span class="mut" style="font-weight:400;font-size:14px">Bluetooth audio for PS5</span></h1>
+<h1>BlueV <span class="mut" style="font-weight:400;font-size:14px">PS5 蓝牙音频</span></h1>
 
 <div class="card" id="radioCard">
   <div class="row" style="margin-bottom:6px">
-    <b class="grow">Bluetooth adapter</b>
-    <span id="radioBadge" class="badge">Radio off</span>
+    <b class="grow">蓝牙适配器</b>
+    <span id="radioBadge" class="badge">蓝牙已关闭</span>
   </div>
   <label class="row"><input type="radio" name="ad" value="internal" checked onchange="adapterChanged(true)">
-    <span class="grow">Internal (the console's own chip)</span></label>
+    <span class="grow">内置（主机自带芯片）</span></label>
   <label class="row"><input type="radio" name="ad" value="external" onchange="adapterChanged(true)">
-    <span class="grow">External (USB adapter)</span>
+    <span class="grow">外置（USB 适配器）</span>
     <select id="extDev" disabled></select>
-    <button id="btnFind" onclick="findAdapters()" disabled>Find</button></label>
+    <button id="btnFind" onclick="findAdapters()" disabled>查找</button></label>
   <div class="row" style="margin-top:6px">
-    <button id="btnStart" class="pri" onclick="startRadio()">Start</button>
-    <button id="btnRadioOff" onclick="post('radio/off')" disabled>Turn off</button>
+    <button id="btnStart" class="pri" onclick="startRadio()">启动</button>
+    <button id="btnRadioOff" onclick="post('radio/off')" disabled>关闭</button>
     <span id="radioNote" class="grow mut"></span>
   </div>
   <div class="row" style="margin-top:6px">
-    <span class="grow">Sound quality</span>
-    <select id="quality" onchange="setQuality()"><option value="0">Normal</option><option value="1">High</option></select>
+    <span class="grow">音质</span>
+    <select id="quality" onchange="setQuality()"><option value="0">普通</option><option value="1">高</option></select>
   </div>
-  <div class="mut" style="margin-top:2px;font-size:12px">High sends more data; use it only if the sound stays clean. It applies from the next connection.</div>
+  <div class="mut" style="margin-top:2px;font-size:12px">高音质会传输更多数据；仅在声音保持清晰时使用。此设置从下次连接开始生效。</div>
   <label class="row" id="autoRow" style="margin-top:6px;display:none"><input type="checkbox" id="auto" onchange="setAutostart()">
-    <span class="grow">Start this adapter when BlueV starts</span></label>
+    <span class="grow">BlueV 启动时自动启用此适配器</span></label>
   <div id="internalNote" class="warn">
-    <b>Before you start the internal Bluetooth</b>
-    <div class="mut" style="margin-top:4px">The console's own Bluetooth chip is shared with your gamepad. While BlueV is running, a gamepad that is switched off and on again, or reconnects, can end up connected but without input until the console is restarted.</div>
+    <b>启动内置蓝牙之前</b>
+    <div class="mut" style="margin-top:4px">主机自带的蓝牙芯片与手柄共用。BlueV 运行时，如果关闭后再打开手柄，或手柄重新连接，可能会导致手柄虽显示已连接却无法输入，直到重启主机为止。</div>
     <ul class="mut" style="margin:6px 0 0 18px;padding:0">
-      <li>Switch the gamepad on <b style="color:inherit">now</b>, before pressing Start.</li>
-      <li>Do not switch it off or on, and do not unplug or plug its cable, while the radio is on.</li>
-      <li>Nothing touches the Bluetooth chip until you press Start. Turning the radio off does not undo the problem.</li>
+      <li>在按下「启动」之前，<b style="color:inherit">现在</b>就打开手柄。</li>
+      <li>蓝牙开启期间，请勿关闭或打开手柄，也不要插拔其数据线。</li>
+      <li>在您按下「启动」之前，程序不会触碰蓝牙芯片。关闭蓝牙也无法撤销该问题。</li>
     </ul>
   </div>
 </div>
 
 <div class="card">
   <div class="row">
-    <b class="grow">Who can open this page</b>
-    <select id="network" onchange="setNetwork()"><option value="lan">Anyone on the network</option><option value="local">Only this console</option></select>
+    <b class="grow">谁可以访问此页面</b>
+    <select id="network" onchange="setNetwork()"><option value="lan">网络内任何人</option><option value="local">仅此主机</option></select>
   </div>
-  <div class="mut" style="margin-top:4px;font-size:12px">BlueV has no password. "Only this console" closes the page to your PC and phone; open it from the BlueV entry on the home screen to change it back.</div>
+  <div class="mut" style="margin-top:4px;font-size:12px">BlueV 没有密码。「仅此主机」会阻止您的电脑和手机访问此页面；从主屏幕上的 BlueV 入口打开即可改回。</div>
 </div>
 
 <div class="card">
   <div class="row">
     <span id="state" class="badge">...</span>
     <span id="msg" class="grow mut"></span>
-    <button id="btnDisc" onclick="post('disconnect')" disabled>Disconnect</button>
-    <button id="btnStop" onclick="stopPayload()">Stop BlueV</button>
+    <button id="btnDisc" onclick="post('disconnect')" disabled>断开连接</button>
+    <button id="btnStop" onclick="stopPayload()">停止 BlueV</button>
   </div>
   <div id="stream" class="mut" style="margin-top:8px"></div>
   <div id="volRow" class="row" style="margin-top:8px;display:none">
-    <span class="mut">Headset volume</span>
+    <span class="mut">耳机音量</span>
     <input id="vol" type="range" min="0" max="100" step="1" class="grow">
     <span id="volTxt" class="mut"></span>
   </div>
@@ -99,16 +99,16 @@ pre{margin:0;max-height:300px;overflow:auto;font:12px/1.5 ui-monospace,monospace
 
 <div class="card">
   <div class="row" style="margin-bottom:6px">
-    <b class="grow">Devices</b>
-    <button id="btnScan" class="pri" onclick="post('scan')">Scan</button>
+    <b class="grow">设备</b>
+    <button id="btnScan" class="pri" onclick="post('scan')">扫描</button>
   </div>
-  <div id="devs" class="mut">No devices yet. Put the device in pairing mode and press Scan.</div>
+  <div id="devs" class="mut">暂无设备。请将设备置于配对模式，然后按「扫描」。</div>
 </div>
 
 <div class="card">
   <div class="row">
-    <b class="grow">Log</b>
-    <button id="btnLog" onclick="toggleLog()">Show log</button>
+    <b class="grow">日志</b>
+    <button id="btnLog" onclick="toggleLog()">显示日志</button>
   </div>
   <pre id="log" hidden style="margin-top:10px"></pre>
 </div>
@@ -117,38 +117,76 @@ pre{margin:0;max-height:300px;overflow:auto;font:12px/1.5 ui-monospace,monospace
 var busy=false, since=0, state='idle', stopped=false, radioOn=false, listedOnce=false;
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+// 后端 message（英文）到中文的映射：先精确匹配，再尝试常见前缀替换；未命中则原样返回
+var MSG_MAP={
+  'radio off':'蓝牙已关闭',
+  'radio on':'蓝牙已开启',
+  'idle':'空闲',
+  'ready':'就绪',
+  'scanning':'正在扫描',
+  'connecting':'正在连接',
+  'a paired device is connecting':'已配对设备正在连接',
+  'streaming':'正在传输音频',
+  'connected':'已连接',
+  'disconnected':'已断开连接',
+  'no device':'没有设备',
+  'no devices':'没有设备',
+  'no connection':'无连接',
+  'stopped':'已停止',
+  'error':'错误',
+  'request failed':'请求失败'
+};
+function tr(s){
+  if(s==null)return s;
+  var t=String(s),low=t.toLowerCase();
+  if(MSG_MAP[t]!=null)return MSG_MAP[t];
+  var pairs=[
+    ['streaming to ','正在传输音频至 '],
+    ['a paired device is connecting','已配对设备正在连接'],
+    ['connected to ','已连接到 '],
+    ['connecting to ','正在连接到 '],
+    ['connecting ','正在连接 '],
+    ['streaming ','正在传输音频 '],
+    ['failed to ','操作失败：'],
+    ['error: ','错误：']
+  ];
+  for(var i=0;i<pairs.length;i++){
+    if(low.indexOf(pairs[i][0])===0)return pairs[i][1]+t.slice(pairs[i][0].length);
+  }
+  return t;
+}
 function post(cmd,addr){
   var u='/api/'+cmd+(addr?'?addr='+encodeURIComponent(addr):'');
   fetch(u,{method:'POST'}).then(function(r){return r.json()}).then(function(j){
-    if(!j.ok)$('msg').textContent='Error: '+j.message;
+    if(!j.ok)$('msg').textContent='错误：'+tr(j.message);
     refresh();
-  }).catch(function(){$('msg').textContent='Request failed'});
+  }).catch(function(){$('msg').textContent='请求失败'});
 }
 function setAutostart(){
   fetch('/api/autostart?on='+($('auto').checked?1:0),{method:'POST'}).then(function(r){return r.json()}).then(function(j){
-    $('radioNote').textContent=j.ok?'':'Error: '+j.message;
+    $('radioNote').textContent=j.ok?'':'错误：'+tr(j.message);
     refresh();
-  }).catch(function(){$('radioNote').textContent='Request failed'});
+  }).catch(function(){$('radioNote').textContent='请求失败'});
 }
 function setQuality(){
   fetch('/api/quality?v='+$('quality').value,{method:'POST'}).then(function(r){return r.json()}).then(function(j){
-    $('radioNote').textContent=j.ok?'':'Error: '+j.message;
-  }).catch(function(){$('radioNote').textContent='Request failed'});
+    $('radioNote').textContent=j.ok?'':'错误：'+tr(j.message);
+  }).catch(function(){$('radioNote').textContent='请求失败'});
 }
 function setNetwork(){
   var want=$('network').value;
-  if(want==='local'&&!confirm('Close the page to everything except this console? Your PC and phone will not reach it any more; open it from the BlueV entry on the console\'s home screen to change this back.')){
+  if(want==='local'&&!confirm('将页面限制为仅此主机访问？您的电脑和手机将无法再访问此页面；请从主机主屏幕上的 BlueV 入口打开以改回此设置。')){
     $('network').value='lan';return;
   }
   fetch('/api/network?v='+want,{method:'POST'}).then(function(r){return r.json()}).then(function(j){
-    $('msg').textContent=j.ok?(want==='local'?'This page is now limited to the console.':'This page is open to the network again.'):'Error: '+j.message;
-  }).catch(function(){$('msg').textContent='Request failed'});
+    $('msg').textContent=j.ok?(want==='local'?'此页面现在仅限此主机访问。':'此页面已重新对网络开放。'):'错误：'+tr(j.message);
+  }).catch(function(){$('msg').textContent='请求失败'});
 }
 function logShown(){return !$('log').hidden}
 function toggleLog(){
   var p=$('log'),show=p.hidden;
   p.hidden=!show;
-  $('btnLog').textContent=show?'Hide log':'Show log';
+  $('btnLog').textContent=show?'隐藏日志':'显示日志';
   if(show)p.scrollTop=p.scrollHeight;
   try{localStorage.setItem('bluev-log',show?'1':'0')}catch(e){}
 }
@@ -166,8 +204,8 @@ function hex4(n){return ('000'+n.toString(16)).slice(-4)}
 // a name a person can read: what the adapter says about itself, else its maker
 function adapterName(a){
   if(real(a.product))return a.product;
-  var maker=real(a.vendor)?a.vendor:(VENDORS[a.vid]||'Unknown maker');
-  return maker+' Bluetooth adapter';
+  var maker=real(a.vendor)?a.vendor:(VENDORS[a.vid]||'未知厂商');
+  return maker+' 蓝牙适配器';
 }
 function findAdapters(){
   fetch('/api/adapters').then(function(r){return r.json()}).then(function(j){
@@ -179,25 +217,25 @@ function findAdapters(){
       seen[n]=(seen[n]||0)+1;
       return '<option value="'+esc(a.device)+'">'+esc(n+(seen[n]>1?' #'+seen[n]:'')+' ('+hex4(a.vid)+':'+hex4(a.pid)+', '+a.device+')')+'</option>';
     }).join('');
-    $('radioNote').textContent=list.length?'':'No Bluetooth adapter found in the USB ports.';
-  }).catch(function(){$('radioNote').textContent='Request failed'});
+    $('radioNote').textContent=list.length?'':'未在 USB 端口中找到蓝牙适配器。';
+  }).catch(function(){$('radioNote').textContent='请求失败'});
 }
 function startRadio(){
   var ext=document.querySelector('input[name=ad]:checked').value==='external';
-  if(ext&&!$('extDev').value){$('radioNote').textContent='Choose a USB adapter first.';return}
+  if(ext&&!$('extDev').value){$('radioNote').textContent='请先选择一个 USB 适配器。';return}
   var u='/api/radio/on?adapter='+(ext?'external&dev='+encodeURIComponent($('extDev').value):'internal');
   fetch(u,{method:'POST'}).then(function(r){return r.json()}).then(function(j){
-    $('radioNote').textContent=j.ok?'':'Error: '+j.message;
+    $('radioNote').textContent=j.ok?'':'错误：'+tr(j.message);
     refresh();
-  }).catch(function(){$('radioNote').textContent='Request failed'});
+  }).catch(function(){$('radioNote').textContent='请求失败'});
 }
 function stopPayload(){
-  if(!confirm('Stop BlueV? The Bluetooth controller is released. Send the payload again to start it.'))return;
+  if(!confirm('停止 BlueV？蓝牙控制器将被释放。再次发送载荷即可重新启动。'))return;
   fetch('/api/quit',{method:'POST'}).catch(function(){});
   stopped=true;
-  $('state').textContent='Stopped';
+  $('state').textContent='已停止';
   $('state').className='badge';
-  $('msg').textContent='BlueV has been stopped.';
+  $('msg').textContent='BlueV 已停止。';
   $('btnDisc').disabled=true;$('btnScan').disabled=true;$('btnStop').disabled=true;$('btnStart').disabled=true;$('btnRadioOff').disabled=true;
 }
 var volTimer=null,volTouched=0;
@@ -211,9 +249,9 @@ function refresh(){
   if(stopped)return;
   fetch('/api/status').then(function(r){return r.json()}).then(function(s){
     state=s.state;
-    var b=$('state'); b.textContent=({idle:'Idle',scanning:'Scanning',connecting:'Connecting',streaming:'Streaming'})[s.state]||s.state;
+    var b=$('state'); b.textContent=({idle:'空闲',scanning:'扫描中',connecting:'连接中',streaming:'传输中'})[s.state]||s.state;
     b.className='badge '+s.state;
-    $('msg').textContent=s.message;
+    $('msg').textContent=tr(s.message);
     radioOn=!!(s.radio&&s.radio.on);
     if(radioOn){   // show which adapter is in use, not the last thing that was clicked
       var ext_on=s.radio.adapter==='external';
@@ -221,14 +259,14 @@ function refresh(){
       if(ext_on&&s.radio.device){
         var sel=$('extDev'),found=false;
         for(var o=0;o<sel.options.length;o++)if(sel.options[o].value===s.radio.device){sel.selectedIndex=o;found=true}
-        if(!found){var opt=document.createElement('option');opt.value=s.radio.device;opt.textContent='USB Bluetooth adapter';sel.appendChild(opt);sel.value=s.radio.device;if(!listedOnce){listedOnce=true;findAdapters()}}
+        if(!found){var opt=document.createElement('option');opt.value=s.radio.device;opt.textContent='USB 蓝牙适配器';sel.appendChild(opt);sel.value=s.radio.device;if(!listedOnce){listedOnce=true;findAdapters()}}
       }
     }
     $('autoRow').style.display=radioOn&&s.radio.adapter==='external'?'':'none';
     $('auto').checked=!!s.radio.autostart;
     if(document.activeElement!==$('quality'))$('quality').value=String(s.quality||0);
     if(document.activeElement!==$('network'))$('network').value=s.network||'lan';
-    $('radioBadge').textContent=radioOn?(s.radio.adapter==='external'?'External on':'Internal on'):'Radio off';
+    $('radioBadge').textContent=radioOn?(s.radio.adapter==='external'?'外置已开启':'内置已开启'):'蓝牙已关闭';
     $('radioBadge').className='badge '+(radioOn?'streaming':'');
     var ext=document.querySelector('input[name=ad]:checked').value==='external';
     $('btnStart').disabled=radioOn||s.state!=='idle';
@@ -238,13 +276,13 @@ function refresh(){
     $('btnDisc').disabled=!radioOn||(s.state==='idle'||s.state==='scanning');
     $('btnScan').disabled=!radioOn||(s.state!=='idle');
     $('stream').textContent=(s.state==='streaming')
-      ? (s.peer.name||s.peer.addr)+' · '+s.stream.rate+' Hz · '+s.stream.pps+' packets/s · queue '+s.stream.queue_ms+' ms'
+      ? (s.peer.name||s.peer.addr)+' · '+s.stream.rate+' Hz · '+s.stream.pps+' 包/秒 · 队列 '+s.stream.queue_ms+' ms'
       : '';
     // only a headset that reports its volume gets a slider; the others keep their own buttons
     var hasVol=s.state==='streaming'&&s.volume>=0;
     $('volRow').style.display=hasVol?'flex':'none';
     if(hasVol&&Date.now()-volTouched>2500){$('vol').value=s.volume;$('volTxt').textContent=s.volume+'%'}
-  }).catch(function(){$('state').textContent='no connection'});
+  }).catch(function(){$('state').textContent='无连接'});
   fetch('/api/devices').then(function(r){return r.json()}).then(drawDevs).catch(function(){});
   fetch('/api/log?since='+since).then(function(r){return r.json()}).then(function(j){
     since=j.next;
@@ -258,14 +296,14 @@ function drawDevs(list){
   el.className='';
   el.innerHTML=list.map(function(d){
     var tags=[];
-    if(d.connected)tags.push('connected');
-    if(d.bonded)tags.push('paired');
-    if(d.other)tags.push('may not be an audio device');
+    if(d.connected)tags.push('已连接');
+    if(d.bonded)tags.push('已配对');
+    if(d.other)tags.push('可能不是音频设备');
     var sig=d.rssi>-128?(' · '+d.rssi+' dBm'):'';
-    return '<div class="dev row"><div class="grow"><div class="name">'+esc(d.name||'(unnamed)')+'</div>'+
+    return '<div class="dev row"><div class="grow"><div class="name">'+esc(d.name||'(未命名)')+'</div>'+
       '<div class="mut">'+esc(d.addr)+sig+(tags.length?' · '+tags.join(', '):'')+'</div></div>'+
-      '<button class="pri" '+(idle?'':'disabled')+' onclick="post(\'connect\',\''+d.addr+'\')">Connect</button>'+
-      (d.bonded?'<button '+(idle?'':'disabled')+' onclick="if(confirm(\'Forget this pairing?\'))post(\'forget\',\''+d.addr+'\')">Forget</button>':'')+
+      '<button class="pri" '+(idle?'':'disabled')+' onclick="post(\'connect\',\''+d.addr+'\')">连接</button>'+
+      (d.bonded?'<button '+(idle?'':'disabled')+' onclick="if(confirm(\'取消配对？\'))post(\'forget\',\''+d.addr+'\')">取消配对</button>':'')+
       '</div>';
   }).join('');
 }
