@@ -300,8 +300,8 @@ TEST_F(HttpApi, TheLastPairedDeviceIsPagedAgainWhenTheRadioOpens)
     std::string body;
 
     EXPECT_EQ(200, request("POST", "/api/radio/on?adapter=internal", body));
-    EXPECT_TRUE(waitFor([&] { return sink.has("radio: paging the last connected device " + std::string(kSpeakerAddress)); },
-                        2000));
+    EXPECT_TRUE(waitFor(
+        [&] { return sink.has("radio: paging the last connected device " + std::string(kSpeakerAddress)); }, 2000));
     EXPECT_TRUE(waitFor([&] { return stateName() == "streaming"; }, 2000));
     // a successful stream is remembered for the next run
     stopService();
@@ -315,8 +315,8 @@ TEST_F(HttpApi, ThePageComesBackAfterTheListeningSocketFails)
     failServerForTest();
     std::string body;
 
-    ASSERT_TRUE(waitFor([&] { return sink.has("web: the listening socket failed, starting the HTTP server again"); },
-                        3000));
+    ASSERT_TRUE(
+        waitFor([&] { return sink.has("web: the listening socket failed, starting the HTTP server again"); }, 3000));
     EXPECT_EQ(200, request("GET", "/api/status", body));
 }
 

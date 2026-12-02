@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "web.hpp"
 
-#include <cerrno>
 #include <cctype>
+#include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -75,8 +75,8 @@ void setNoSigPipe(int fd)
 // An accept() error that only means "try again", not "the listener is gone".
 bool retryableAcceptError(int error)
 {
-    return error == EINTR || error == ECONNABORTED || error == EAGAIN || error == EWOULDBLOCK ||
-           error == EMFILE || error == ENFILE || error == ENOBUFS || error == ENOMEM;
+    return error == EINTR || error == ECONNABORTED || error == EAGAIN || error == EWOULDBLOCK || error == EMFILE ||
+           error == ENFILE || error == ENOBUFS || error == ENOMEM;
 }
 
 // The status text for the codes this server uses.
