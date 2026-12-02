@@ -1,57 +1,63 @@
-name: Release
+name: BlueV_CN 发布
 
-# Push a tag like v0.2.0 on main; this builds the console payload and
-# publishes it as a GitHub release.
+# 在 main 上推送形如 v0.5.0-cn 的标签即可构建并发布中文版 Release。
 on:
   push:
-    tags: ['v*']
+    tags: ['v*-cn']
 
 permissions:
   contents: write
 
 jobs:
   release:
-    name: Build and publish
+    name: 构建并发布
     runs-on: ubuntu-latest
     env:
-      # Official SDK release, pinned so builds are reproducible.
-      SDK_VERSION: v0.43
+      # 固定 SDK 版本，保证构建可复现（与本地验证所用版本一致）。
+      SDK_VERSION: v0.50
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Check the tag is on main and matches VERSION
+      - name: 检查标签位于 main 且与 VERSION 匹配
         run: |
           git fetch origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
-            || { echo "::error::tag ${GITHUB_REF_NAME} is not on main"; exit 1; }
-          [ "${GITHUB_REF_NAME}" = "v$(cat VERSION)" ] \
-            || { echo "::error::tag ${GITHUB_REF_NAME} does not match VERSION $(cat VERSION)"; exit 1; }
-      - name: Install toolchain
+            || { echo "::error::标签 ${GITHUB_REF_NAME} 不在 main 上"; exit 1; }
+          [ "${GITHUB_REF_NAME}" = "v$(cat VERSION)-cn" ] \
+            || { echo "::error::标签 ${GITHUB_REF_NAME} 与 VERSION $(cat VERSION) 不匹配"; exit 1; }
+      - name: 安装工具链
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 unzip python3
-      - name: Download ps5-payload-sdk
+      - name: 下载 ps5-payload-sdk
         run: |
           curl -fsSL -o "$RUNNER_TEMP/ps5-payload-sdk.zip" \
             "https://github.com/ps5-payload-dev/sdk/releases/download/${SDK_VERSION}/ps5-payload-sdk.zip"
           unzip -q "$RUNNER_TEMP/ps5-payload-sdk.zip" -d "$RUNNER_TEMP"
           echo "TOOLCHAIN=$RUNNER_TEMP/ps5-payload-sdk/bin" >> "$GITHUB_ENV"
           echo "LLVM_CONFIG=$(command -v llvm-config-18)" >> "$GITHUB_ENV"
-      - name: make release
-        run: make release
-      - name: Publish the release
+      - name: 编译发布版 ELF
+        run: |
+          make clean release
+          cp build/release/bluev.elf build/release/bluev_cn.elf
+          (cd build/release && sha256sum bluev_cn.elf > bluev_cn.elf.sha256)
+      - name: 发布 Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # GitHub's generated notes name the authors and add a "New
-          # Contributors" section; keep only the list of changes.
+          # GitHub 自动生成的说明会带上作者和“新贡献者”段落；这里只保留变更列表。
           gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
             -f tag_name="${GITHUB_REF_NAME}" --jq .body \
             | sed -E 's/ by @[A-Za-z0-9-]+( in |$)/\1/' \
             | awk '/^## New Contributors/ {skip=1; next} /^\*\*Full Changelog/ {skip=0} !skip' \
             > release-notes.md
-          gh release create "${GITHUB_REF_NAME}" \
-            build/release/bluev.elf build/release/bluev.elf.sha256 \
-            --title "BlueV ${GITHUB_REF_NAME#v}" \
-            --notes-file release-notes.md
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" \
+              build/release/bluev_cn.elf build/release/bluev_cn.elf.sha256 --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              build/release/bluev_cn.elf build/release/bluev_cn.elf.sha256 \
+              --title "BlueV_CN ${GITHUB_REF_NAME}" \
+              --notes-file release-notes.md
+          fi

@@ -3,7 +3,6 @@ name: BlueV_CN CI
 on:
   push:
     branches: [main]
-    tags: ['v*-cn']
   pull_request:
   workflow_dispatch:
 
@@ -86,29 +85,3 @@ jobs:
             build/release/bluev_cn.elf
             build/release/bluev_cn.elf.sha256
           if-no-files-found: error
-
-  release:
-    name: 发布 Release
-    if: startsWith(github.ref, 'refs/tags/v') && endsWith(github.ref, '-cn')
-    needs: [host-tests, format, ps5-build]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: bluev_cn
-          path: dist
-      - name: 创建或更新 Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" \
-              dist/bluev_cn.elf dist/bluev_cn.elf.sha256 --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" \
-              dist/bluev_cn.elf dist/bluev_cn.elf.sha256 \
-              --title "BlueV_CN $GITHUB_REF_NAME" \
-              --generate-notes
-          fi
