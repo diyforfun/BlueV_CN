@@ -424,7 +424,9 @@ TEST_F(HttpApi, AClientThatHangsUpDoesNotEndTheProgram)
         close(fd);
     }
     std::string body;
-    EXPECT_EQ(200, request("GET", "/api/status", body));
+    // Under a sanitizer the short-lived request threads finish more slowly;
+    // allow the connection slots to be released before the final request.
+    EXPECT_TRUE(waitFor([&] { return request("GET", "/api/status", body) == 200; }, 3000));
 }
 
 TEST_F(HttpApi, TheSoundQualityIsPassedOnAndRemembered)
